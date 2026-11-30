@@ -74,6 +74,10 @@ class Config {
             return static_cast<unsigned char>(c) < 0x20 || c == 0x7F;
         });
     }
+    /// Topics follow the same rule: no arXiv category has control characters.
+    static bool ValidTopics(const std::vector<std::string>& topics) {
+        return std::all_of(topics.begin(), topics.end(), ValidPath);
+    }
 
     void set_recommend_threshold(float t) { recommend_threshold_ = t; }
     void set_retrain_interval(int n) { retrain_interval_ = n; }

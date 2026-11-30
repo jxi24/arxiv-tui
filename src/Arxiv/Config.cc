@@ -104,7 +104,9 @@ void Config::load_from_file(const std::string& config_file) {
     auto path = [](const std::string& v) { return ValidPath(v); };
 
     read(settings_node, "download_dir", article_settings_.download_dir, path);
-    read(settings_node, "topics", article_settings_.topics, any);
+    read(settings_node, "topics", article_settings_.topics, [](const auto& v) {
+        return ValidTopics(v);
+    });
     read(config, "recommend_threshold", recommend_threshold_, [](float v) {
         return ValidRecommendThreshold(v);
     });

@@ -494,7 +494,8 @@ TEST_CASE("Config regression: a topic with control characters is refused",
     // ("\x17" then U+FFFF reads back as U+FFFD). No arXiv category has them.
     TempConfig tmp;
     std::ofstream(tmp.path) << "article_settings:\n  topics:\n    - hep-ph\n"
-                            << "    - \"a\\x17\xEF\xBF\xBF" "b\"\n";
+                            << "    - \"a\\x17\xEF\xBF\xBF"
+                               "b\"\n";
 
     Config cfg(tmp.path);
 
