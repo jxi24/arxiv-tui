@@ -487,3 +487,20 @@ TEST_CASE("Config: a path with non-ASCII characters is kept", "[config]") {
     REQUIRE(cfg.get_download_dir() == "/tmp/Papiere/Übersicht");
     REQUIRE(cfg.get_warnings().empty());
 }
+
+TEST_CASE("Config regression: a topic with control characters is refused",
+          "[config][warnings][regression]") {
+    // Found by fuzz_config: the same yaml-cpp escape quirk as for paths
+    // ("\x17" then U+FFFF reads back as U+FFFD). No arXiv category has them.
+    TempConfig tmp;
+    std::ofstream(tmp.path) << "article_settings:\n  topics:\n    - hep-ph\n"
+                            << "    - \"a\\x17\xEF\xBF\xBF" "b\"\n";
+
+    Config cfg(tmp.path);
+
+    SECTION("the topics keep the default") {
+        REQUIRE(cfg.get_topics() ==
+                std::vector<std::string>{"hep-ph", "hep-ex", "hep-lat", "hep-th"});
+    }
+    SECTION("it is reported") { REQUIRE(cfg.get_warnings().size() == 1); }
+}
