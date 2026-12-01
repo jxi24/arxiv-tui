@@ -9,6 +9,8 @@
 #include "Arxiv/Config.hh"
 
 #include <optional>
+#include <string>
+#include <vector>
 
 #include "FuzzSupport.hh"
 
@@ -31,8 +33,21 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     for (const auto& str : {cfg->get_download_dir(), cfg->get_obsidian_vault()})
         if (!arxiv_fuzz::valid_utf8(str))
             return 0;
-    for (const auto& t : cfg->get_topics())
-        if (!arxiv_fuzz::valid_utf8(t))
+    std::vector<std::string> strings = cfg->get_topics();
+    for (const auto& s : {cfg->get_clipboard_backend(), cfg->get_theme()})
+        strings.push_back(s);
+    for (const auto& c : cfg->get_article_columns())
+        strings.push_back(c);
+    for (const auto& [name, colour] : cfg->get_theme_colors()) {
+        strings.push_back(name);
+        strings.push_back(colour);
+    }
+    for (const auto& km : cfg->get_key_mappings()) {
+        strings.push_back(km.action);
+        strings.push_back(km.key);
+    }
+    for (const auto& s : strings)
+        if (!arxiv_fuzz::valid_utf8(s))
             return 0;
 
     const auto saved = (arxiv_fuzz::scratch_dir() / "config_roundtrip.yml").string();
@@ -43,6 +58,14 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     FUZZ_CHECK(again.get_retrain_interval() == cfg->get_retrain_interval());
     FUZZ_CHECK(again.get_undo_buffer_size() == cfg->get_undo_buffer_size());
     FUZZ_CHECK(again.get_obsidian_vault() == cfg->get_obsidian_vault());
+    FUZZ_CHECK(again.get_clipboard_backend() == cfg->get_clipboard_backend());
+    FUZZ_CHECK(again.get_theme() == cfg->get_theme());
+    FUZZ_CHECK(again.get_theme_colors() == cfg->get_theme_colors());
+    FUZZ_CHECK(again.get_article_columns() == cfg->get_article_columns());
     FUZZ_CHECK(again.get_key_mappings().size() == cfg->get_key_mappings().size());
+    for (std::size_t i = 0; i < cfg->get_key_mappings().size(); ++i) {
+        FUZZ_CHECK(again.get_key_mappings()[i].action == cfg->get_key_mappings()[i].action);
+        FUZZ_CHECK(again.get_key_mappings()[i].key == cfg->get_key_mappings()[i].key);
+    }
     return 0;
 }

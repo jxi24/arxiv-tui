@@ -505,3 +505,58 @@ TEST_CASE("Config regression: a topic with control characters is refused",
     }
     SECTION("it is reported") { REQUIRE(cfg.get_warnings().size() == 1); }
 }
+
+TEST_CASE("Config regression: other string settings with control characters are refused",
+          "[config][warnings][regression]") {
+    // Same yaml-cpp escape quirk as for paths and topics: such a value does
+    // not survive save and load. No theme, backend, column, colour or key has
+    // control characters (key bindings only match printable characters).
+    const std::string bad = "\"a\\x17\xEF\xBF\xBF"
+                            "b\"";
+    TempConfig tmp;
+
+    SECTION("clipboard_backend keeps the default") {
+        std::ofstream(tmp.path) << "clipboard_backend: " << bad << "\n";
+        Config cfg(tmp.path);
+        REQUIRE(cfg.get_clipboard_backend().empty());
+        REQUIRE(cfg.get_warnings().size() == 1);
+    }
+    SECTION("theme keeps the default") {
+        std::ofstream(tmp.path) << "theme: " << bad << "\n";
+        Config cfg(tmp.path);
+        REQUIRE(cfg.get_theme() == "frappe");
+        REQUIRE(cfg.get_warnings().size() == 1);
+    }
+    SECTION("theme_colors with a bad value keeps the default") {
+        std::ofstream(tmp.path) << "theme_colors:\n  accent: " << bad << "\n";
+        Config cfg(tmp.path);
+        REQUIRE(cfg.get_theme_colors().empty());
+        REQUIRE(cfg.get_warnings().size() == 1);
+    }
+    SECTION("theme_colors with a bad name keeps the default") {
+        std::ofstream(tmp.path) << "theme_colors:\n  " << bad << ": \"#ffffff\"\n";
+        Config cfg(tmp.path);
+        REQUIRE(cfg.get_theme_colors().empty());
+        REQUIRE(cfg.get_warnings().size() == 1);
+    }
+    SECTION("article_columns keeps the default") {
+        std::ofstream(tmp.path) << "article_columns:\n  - title\n  - " << bad << "\n";
+        Config cfg(tmp.path);
+        REQUIRE(cfg.get_article_columns() == Config().get_article_columns());
+        REQUIRE(cfg.get_warnings().size() == 1);
+    }
+    SECTION("a key mapping with a bad key is skipped") {
+        std::ofstream(tmp.path) << "key_mappings:\n  - action: next\n    key: j\n"
+                                << "  - action: previous\n    key: " << bad << "\n";
+        Config cfg(tmp.path);
+        REQUIRE(cfg.get_key_mappings().size() == 1);
+        REQUIRE(cfg.get_warnings().size() == 1);
+    }
+    SECTION("a key mapping with a bad action is skipped") {
+        std::ofstream(tmp.path) << "key_mappings:\n  - action: next\n    key: j\n"
+                                << "  - action: " << bad << "\n    key: k\n";
+        Config cfg(tmp.path);
+        REQUIRE(cfg.get_key_mappings().size() == 1);
+        REQUIRE(cfg.get_warnings().size() == 1);
+    }
+}
