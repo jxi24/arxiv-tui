@@ -458,9 +458,10 @@ TEST_CASE("Config regression: an empty key_mappings list survives save and load"
 
 TEST_CASE("Config regression: a path with control characters is refused",
           "[config][warnings][regression]") {
-    // Found by fuzz_config: yaml-cpp writes "\x17" escaped, and on reading it
-    // back turns a following U+FFFF into U+FFFD, so the value did not survive
-    // save and load. No real path holds control characters.
+    // Found by fuzz_config: the "\x17" made yaml-cpp quote the value on save,
+    // and its emitter writes the U+FFFF in a quoted string as U+FFFD (see the
+    // noncharacter test below), so the value did not survive save and load.
+    // No real path holds control characters.
     const std::string key = GENERATE(
         std::string("obsidian_vault"), std::string("export_dir"), std::string("keywords_file"));
     CAPTURE(key);
@@ -490,8 +491,8 @@ TEST_CASE("Config: a path with non-ASCII characters is kept", "[config]") {
 
 TEST_CASE("Config regression: a topic with control characters is refused",
           "[config][warnings][regression]") {
-    // Found by fuzz_config: the same yaml-cpp escape quirk as for paths
-    // ("\x17" then U+FFFF reads back as U+FFFD). No arXiv category has them.
+    // Found by fuzz_config: the same round trip as for paths ("\x17" forces
+    // quoting, U+FFFF is then written as U+FFFD). No arXiv category has them.
     TempConfig tmp;
     std::ofstream(tmp.path) << "article_settings:\n  topics:\n    - hep-ph\n"
                             << "    - \"a\\x17\xEF\xBF\xBF"
@@ -508,8 +509,8 @@ TEST_CASE("Config regression: a topic with control characters is refused",
 
 TEST_CASE("Config regression: other string settings with control characters are refused",
           "[config][warnings][regression]") {
-    // Same yaml-cpp escape quirk as for paths and topics: such a value does
-    // not survive save and load. No theme, backend, column, colour or key has
+    // Same round trip as for paths and topics: such a value does not survive
+    // save and load. No theme, backend, column, colour or key has
     // control characters (key bindings only match printable characters).
     const std::string bad = "\"a\\x17\xEF\xBF\xBF"
                             "b\"";
@@ -568,11 +569,11 @@ TEST_CASE("Config regression: a setting with a Unicode noncharacter is refused",
     // "a&<U+FFFF>b" (quoted because of the '&') changed on save. No control
     // character is involved.
     const std::string value = GENERATE(std::string("a&\xEF\xBF\xBF"
-                                                   "b"), // U+FFFF
-                                       std::string("a&\xEF\xBF\xBE"),     // U+FFFE
-                                       std::string("a&\xEF\xB7\x90"),     // U+FDD0
-                                       std::string("a&\xEF\xB7\xAF"),     // U+FDEF
-                                       std::string("a&\xF0\x9F\xBF\xBE"), // U+1FFFE
+                                                   "b"),                   // U+FFFF
+                                       std::string("a&\xEF\xBF\xBE"),      // U+FFFE
+                                       std::string("a&\xEF\xB7\x90"),      // U+FDD0
+                                       std::string("a&\xEF\xB7\xAF"),      // U+FDEF
+                                       std::string("a&\xF0\x9F\xBF\xBE"),  // U+1FFFE
                                        std::string("a&\xF4\x8F\xBF\xBF")); // U+10FFFF
     CAPTURE(value);
     TempConfig tmp;
@@ -588,7 +589,8 @@ TEST_CASE("Config regression: a setting with a Unicode noncharacter is refused",
 TEST_CASE("Config: characters next to the noncharacters are kept", "[config]") {
     // U+FDCF, U+FDF0, U+FFFD and U+1F600 are ordinary characters.
     TempConfig tmp;
-    std::ofstream(tmp.path) << "theme: \"a&\xEF\xB7\x8F\xEF\xB7\xB0\xEF\xBF\xBD\xF0\x9F\x98\x80\"\n";
+    std::ofstream(tmp.path)
+        << "theme: \"a&\xEF\xB7\x8F\xEF\xB7\xB0\xEF\xBF\xBD\xF0\x9F\x98\x80\"\n";
     Config cfg(tmp.path);
     REQUIRE(cfg.get_theme() == "a&\xEF\xB7\x8F\xEF\xB7\xB0\xEF\xBF\xBD\xF0\x9F\x98\x80");
     REQUIRE(cfg.get_warnings().empty());
