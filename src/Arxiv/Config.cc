@@ -102,6 +102,10 @@ void Config::load_from_file(const std::string& config_file) {
     auto positive = [](int v) { return ValidRetrainInterval(v); };
     auto non_negative = [](int v) { return ValidNonNegative(v); };
     auto path = [](const std::string& v) { return ValidPath(v); };
+    auto text = [](const std::string& v) { return ValidText(v); };
+    auto texts = [](const std::vector<std::string>& v) {
+        return std::all_of(v.begin(), v.end(), ValidText);
+    };
 
     read(settings_node, "download_dir", article_settings_.download_dir, path);
     read(settings_node, "topics", article_settings_.topics, [](const auto& v) {
@@ -122,12 +126,16 @@ void Config::load_from_file(const std::string& config_file) {
     long long undo_size = static_cast<long long>(undo_buffer_size_);
     read(config, "undo_buffer_size", undo_size, [](long long v) { return v >= 0 && v <= 1000; });
     undo_buffer_size_ = static_cast<std::size_t>(undo_size);
-    read(config, "clipboard_backend", clipboard_backend_, any);
-    read(config, "theme", theme_, any);
-    read(config, "theme_colors", theme_colors_, any);
+    read(config, "clipboard_backend", clipboard_backend_, text);
+    read(config, "theme", theme_, text);
+    read(config, "theme_colors", theme_colors_, [](const auto& colours) {
+        return std::all_of(colours.begin(), colours.end(), [](const auto& entry) {
+            return ValidText(entry.first) && ValidText(entry.second);
+        });
+    });
 
     std::vector<std::string> columns;
-    read(config, "article_columns", columns, any);
+    read(config, "article_columns", columns, texts);
     if (config["article_columns"] && !columns.empty())
         article_columns_ = columns;
 
@@ -142,8 +150,8 @@ void Config::load_from_file(const std::string& config_file) {
                 continue;
             }
             KeyMapping km;
-            read(mapping, "action", km.action, any);
-            read(mapping, "key", km.key, any);
+            read(mapping, "action", km.action, text);
+            read(mapping, "key", km.key, text);
             if (!km.action.empty() && !km.key.empty())
                 key_mappings_.push_back(km);
         }

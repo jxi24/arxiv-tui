@@ -67,16 +67,17 @@ class Config {
     static bool ValidRecommendThreshold(float t) { return t >= 1.0f && t <= 5.0f; }
     static bool ValidRetrainInterval(int n) { return n > 0; }
     static bool ValidNonNegative(int n) { return n >= 0; }
-    /// No ASCII control characters: no real path has them, and yaml-cpp does
-    /// not read every escaped one back byte for byte.
-    static bool ValidPath(const std::string& path) {
-        return std::none_of(path.begin(), path.end(), [](char c) {
+    /// No ASCII control characters, for every string setting: yaml-cpp does
+    /// not read every escaped one back byte for byte, and no path, topic,
+    /// theme, colour, column or key binding has them.
+    static bool ValidText(const std::string& text) {
+        return std::none_of(text.begin(), text.end(), [](char c) {
             return static_cast<unsigned char>(c) < 0x20 || c == 0x7F;
         });
     }
-    /// Topics follow the same rule: no arXiv category has control characters.
+    static bool ValidPath(const std::string& path) { return ValidText(path); }
     static bool ValidTopics(const std::vector<std::string>& topics) {
-        return std::all_of(topics.begin(), topics.end(), ValidPath);
+        return std::all_of(topics.begin(), topics.end(), ValidText);
     }
 
     void set_recommend_threshold(float t) { recommend_threshold_ = t; }
