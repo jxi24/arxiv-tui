@@ -560,3 +560,36 @@ TEST_CASE("Config regression: other string settings with control characters are 
         REQUIRE(cfg.get_warnings().size() == 1);
     }
 }
+
+TEST_CASE("Config regression: a setting with a Unicode noncharacter is refused",
+          "[config][warnings][regression]") {
+    // Found by fuzz_config: yaml-cpp's emitter writes every noncharacter
+    // (U+FDD0-U+FDEF, U+xxFFFE/U+xxFFFF) in a quoted string as U+FFFD, so
+    // "a&<U+FFFF>b" (quoted because of the '&') changed on save. No control
+    // character is involved.
+    const std::string value = GENERATE(std::string("a&\xEF\xBF\xBF"
+                                                   "b"), // U+FFFF
+                                       std::string("a&\xEF\xBF\xBE"),     // U+FFFE
+                                       std::string("a&\xEF\xB7\x90"),     // U+FDD0
+                                       std::string("a&\xEF\xB7\xAF"),     // U+FDEF
+                                       std::string("a&\xF0\x9F\xBF\xBE"), // U+1FFFE
+                                       std::string("a&\xF4\x8F\xBF\xBF")); // U+10FFFF
+    CAPTURE(value);
+    TempConfig tmp;
+    std::ofstream(tmp.path) << "key_mappings:\n  - action: next\n    key: j\n"
+                            << "  - action: previous\n    key: \"" << value << "\"\n";
+
+    Config cfg(tmp.path);
+
+    SECTION("the key mapping is skipped") { REQUIRE(cfg.get_key_mappings().size() == 1); }
+    SECTION("it is reported") { REQUIRE(cfg.get_warnings().size() == 1); }
+}
+
+TEST_CASE("Config: characters next to the noncharacters are kept", "[config]") {
+    // U+FDCF, U+FDF0, U+FFFD and U+1F600 are ordinary characters.
+    TempConfig tmp;
+    std::ofstream(tmp.path) << "theme: \"a&\xEF\xB7\x8F\xEF\xB7\xB0\xEF\xBF\xBD\xF0\x9F\x98\x80\"\n";
+    Config cfg(tmp.path);
+    REQUIRE(cfg.get_theme() == "a&\xEF\xB7\x8F\xEF\xB7\xB0\xEF\xBF\xBD\xF0\x9F\x98\x80");
+    REQUIRE(cfg.get_warnings().empty());
+}
