@@ -4,6 +4,8 @@
 
 #pragma once
 
+#include "Arxiv/Utf8.hh"
+
 #include <algorithm>
 #include <map>
 #include <optional>
@@ -73,24 +75,11 @@ class Config {
     /// changes on save; no path, topic, theme, colour, column or key binding
     /// has either.
     static bool ValidText(const std::string& text) {
-        auto byte = [&](std::size_t i) {
-            return i < text.size() ? static_cast<unsigned char>(text[i]) : 0u;
-        };
-        for (std::size_t i = 0; i < text.size(); ++i) {
-            const unsigned c = byte(i);
-            if (c < 0x20 || c == 0x7F)
-                return false;
-            // U+FDD0-U+FDEF: EF B7 90-AF.  U+FFFE/U+FFFF: EF BF BE/BF.
-            if (c == 0xEF && byte(i + 1) == 0xB7 && byte(i + 2) >= 0x90 && byte(i + 2) <= 0xAF)
-                return false;
-            if (c == 0xEF && byte(i + 1) == 0xBF && (byte(i + 2) & 0xFE) == 0xBE)
-                return false;
-            // U+nFFFE/U+nFFFF, planes 1-16: F0-F4, xF (low nibble F), BF, BE/BF.
-            if (c >= 0xF0 && c <= 0xF4 && (byte(i + 1) & 0x0F) == 0x0F && byte(i + 2) == 0xBF &&
-                (byte(i + 3) & 0xFE) == 0xBE)
-                return false;
-        }
-        return true;
+        return std::none_of(
+                   text.begin(),
+                   text.end(),
+                   [](char c) { return static_cast<unsigned char>(c) < 0x20 || c == 0x7F; }) &&
+               Utf8::ReplaceNoncharacters(text) == text;
     }
     static bool ValidPath(const std::string& path) { return ValidText(path); }
     static bool ValidTopics(const std::vector<std::string>& topics) {

@@ -58,4 +58,34 @@ inline std::string Rotate(const std::string& s, std::size_t start, const std::st
     return s.substr(at) + gap + s.substr(0, at);
 }
 
+/// Each Unicode noncharacter (U+FDD0-U+FDEF, and U+xxFFFE/U+xxFFFF in every
+/// plane) as U+FFFD; every other byte is kept. yaml-cpp's emitter does the
+/// same in quoted strings and YAML cannot hold U+FFFE/U+FFFF at all, so this
+/// is what a YAML export reads back as.
+inline std::string ReplaceNoncharacters(const std::string& s) {
+    auto byte = [&](std::size_t i) { return i < s.size() ? static_cast<unsigned char>(s[i]) : 0u; };
+    std::string out;
+    out.reserve(s.size());
+    for (std::size_t i = 0; i < s.size();) {
+        std::size_t length = 0;
+        // U+FDD0-U+FDEF: EF B7 90-AF.  U+FFFE/U+FFFF: EF BF BE/BF.
+        if (byte(i) == 0xEF && byte(i + 1) == 0xB7 && byte(i + 2) >= 0x90 && byte(i + 2) <= 0xAF)
+            length = 3;
+        else if (byte(i) == 0xEF && byte(i + 1) == 0xBF && (byte(i + 2) & 0xFE) == 0xBE)
+            length = 3;
+        // U+nFFFE/U+nFFFF, planes 1-16: F0-F4, a continuation byte ending in
+        // F, BF, BE/BF.
+        else if (byte(i) >= 0xF0 && byte(i) <= 0xF4 && (byte(i + 1) & 0xCF) == 0x8F &&
+                 byte(i + 2) == 0xBF && (byte(i + 3) & 0xFE) == 0xBE)
+            length = 4;
+        if (length > 0) {
+            out += "\xEF\xBF\xBD";
+            i += length;
+        } else {
+            out += s[i++];
+        }
+    }
+    return out;
+}
+
 } // namespace Arxiv::Utf8

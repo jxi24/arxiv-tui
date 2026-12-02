@@ -3,7 +3,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 // The YAML digest must parse back to exactly the article text that went in,
-// whatever characters (LaTeX, quotes, newlines, control bytes) it contains.
+// whatever characters (LaTeX, quotes, newlines, control bytes) it contains —
+// except Unicode noncharacters, which YAML cannot carry: they come back as
+// U+FFFD (Utf8::ReplaceNoncharacters).
+
+#include "Arxiv/Utf8.hh"
 
 #include "CoreHarness.hh" // brings in yaml-cpp via Config.hh
 
@@ -35,10 +39,12 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     const YAML::Node articles = doc["articles"];
     FUZZ_CHECK(articles.IsSequence() && articles.size() == 1);
     const YAML::Node entry = *articles.begin();
-    FUZZ_CHECK(entry["title"].as<std::string>() == a.title);
-    FUZZ_CHECK(entry["authors"].as<std::string>() == a.authors);
-    FUZZ_CHECK(entry["category"].as<std::string>() == a.category);
+    FUZZ_CHECK(entry["title"].as<std::string>() == Arxiv::Utf8::ReplaceNoncharacters(a.title));
+    FUZZ_CHECK(entry["authors"].as<std::string>() == Arxiv::Utf8::ReplaceNoncharacters(a.authors));
+    FUZZ_CHECK(entry["category"].as<std::string>() ==
+               Arxiv::Utf8::ReplaceNoncharacters(a.category));
     if (!a.abstract.empty())
-        FUZZ_CHECK(entry["abstract"].as<std::string>() == a.abstract);
+        FUZZ_CHECK(entry["abstract"].as<std::string>() ==
+                   Arxiv::Utf8::ReplaceNoncharacters(a.abstract));
     return 0;
 }
