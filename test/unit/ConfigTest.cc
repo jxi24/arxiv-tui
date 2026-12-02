@@ -458,9 +458,10 @@ TEST_CASE("Config regression: an empty key_mappings list survives save and load"
 
 TEST_CASE("Config regression: a path with control characters is refused",
           "[config][warnings][regression]") {
-    // Found by fuzz_config: yaml-cpp writes "\x17" escaped, and on reading it
-    // back turns a following U+FFFF into U+FFFD, so the value did not survive
-    // save and load. No real path holds control characters.
+    // Found by fuzz_config: the "\x17" made yaml-cpp quote the value on save,
+    // and its emitter writes the U+FFFF in a quoted string as U+FFFD (see the
+    // noncharacter test below), so the value did not survive save and load.
+    // No real path holds control characters.
     const std::string key = GENERATE(
         std::string("obsidian_vault"), std::string("export_dir"), std::string("keywords_file"));
     CAPTURE(key);
@@ -485,5 +486,112 @@ TEST_CASE("Config: a path with non-ASCII characters is kept", "[config]") {
     std::ofstream(tmp.path) << "article_settings:\n  download_dir: /tmp/Papiere/Übersicht\n";
     Config cfg(tmp.path);
     REQUIRE(cfg.get_download_dir() == "/tmp/Papiere/Übersicht");
+    REQUIRE(cfg.get_warnings().empty());
+}
+
+TEST_CASE("Config regression: a topic with control characters is refused",
+          "[config][warnings][regression]") {
+    // Found by fuzz_config: the same round trip as for paths ("\x17" forces
+    // quoting, U+FFFF is then written as U+FFFD). No arXiv category has them.
+    TempConfig tmp;
+    std::ofstream(tmp.path) << "article_settings:\n  topics:\n    - hep-ph\n"
+                            << "    - \"a\\x17\xEF\xBF\xBF"
+                               "b\"\n";
+
+    Config cfg(tmp.path);
+
+    SECTION("the topics keep the default") {
+        REQUIRE(cfg.get_topics() ==
+                std::vector<std::string>{"hep-ph", "hep-ex", "hep-lat", "hep-th"});
+    }
+    SECTION("it is reported") { REQUIRE(cfg.get_warnings().size() == 1); }
+}
+
+TEST_CASE("Config regression: other string settings with control characters are refused",
+          "[config][warnings][regression]") {
+    // Same round trip as for paths and topics: such a value does not survive
+    // save and load. No theme, backend, column, colour or key has
+    // control characters (key bindings only match printable characters).
+    const std::string bad = "\"a\\x17\xEF\xBF\xBF"
+                            "b\"";
+    TempConfig tmp;
+
+    SECTION("clipboard_backend keeps the default") {
+        std::ofstream(tmp.path) << "clipboard_backend: " << bad << "\n";
+        Config cfg(tmp.path);
+        REQUIRE(cfg.get_clipboard_backend().empty());
+        REQUIRE(cfg.get_warnings().size() == 1);
+    }
+    SECTION("theme keeps the default") {
+        std::ofstream(tmp.path) << "theme: " << bad << "\n";
+        Config cfg(tmp.path);
+        REQUIRE(cfg.get_theme() == "frappe");
+        REQUIRE(cfg.get_warnings().size() == 1);
+    }
+    SECTION("theme_colors with a bad value keeps the default") {
+        std::ofstream(tmp.path) << "theme_colors:\n  accent: " << bad << "\n";
+        Config cfg(tmp.path);
+        REQUIRE(cfg.get_theme_colors().empty());
+        REQUIRE(cfg.get_warnings().size() == 1);
+    }
+    SECTION("theme_colors with a bad name keeps the default") {
+        std::ofstream(tmp.path) << "theme_colors:\n  " << bad << ": \"#ffffff\"\n";
+        Config cfg(tmp.path);
+        REQUIRE(cfg.get_theme_colors().empty());
+        REQUIRE(cfg.get_warnings().size() == 1);
+    }
+    SECTION("article_columns keeps the default") {
+        std::ofstream(tmp.path) << "article_columns:\n  - title\n  - " << bad << "\n";
+        Config cfg(tmp.path);
+        REQUIRE(cfg.get_article_columns() == Config().get_article_columns());
+        REQUIRE(cfg.get_warnings().size() == 1);
+    }
+    SECTION("a key mapping with a bad key is skipped") {
+        std::ofstream(tmp.path) << "key_mappings:\n  - action: next\n    key: j\n"
+                                << "  - action: previous\n    key: " << bad << "\n";
+        Config cfg(tmp.path);
+        REQUIRE(cfg.get_key_mappings().size() == 1);
+        REQUIRE(cfg.get_warnings().size() == 1);
+    }
+    SECTION("a key mapping with a bad action is skipped") {
+        std::ofstream(tmp.path) << "key_mappings:\n  - action: next\n    key: j\n"
+                                << "  - action: " << bad << "\n    key: k\n";
+        Config cfg(tmp.path);
+        REQUIRE(cfg.get_key_mappings().size() == 1);
+        REQUIRE(cfg.get_warnings().size() == 1);
+    }
+}
+
+TEST_CASE("Config regression: a setting with a Unicode noncharacter is refused",
+          "[config][warnings][regression]") {
+    // Found by fuzz_config: yaml-cpp's emitter writes every noncharacter
+    // (U+FDD0-U+FDEF, U+xxFFFE/U+xxFFFF) in a quoted string as U+FFFD, so
+    // "a&<U+FFFF>b" (quoted because of the '&') changed on save. No control
+    // character is involved.
+    const std::string value = GENERATE(std::string("a&\xEF\xBF\xBF"
+                                                   "b"),                   // U+FFFF
+                                       std::string("a&\xEF\xBF\xBE"),      // U+FFFE
+                                       std::string("a&\xEF\xB7\x90"),      // U+FDD0
+                                       std::string("a&\xEF\xB7\xAF"),      // U+FDEF
+                                       std::string("a&\xF0\x9F\xBF\xBE"),  // U+1FFFE
+                                       std::string("a&\xF4\x8F\xBF\xBF")); // U+10FFFF
+    CAPTURE(value);
+    TempConfig tmp;
+    std::ofstream(tmp.path) << "key_mappings:\n  - action: next\n    key: j\n"
+                            << "  - action: previous\n    key: \"" << value << "\"\n";
+
+    Config cfg(tmp.path);
+
+    SECTION("the key mapping is skipped") { REQUIRE(cfg.get_key_mappings().size() == 1); }
+    SECTION("it is reported") { REQUIRE(cfg.get_warnings().size() == 1); }
+}
+
+TEST_CASE("Config: characters next to the noncharacters are kept", "[config]") {
+    // U+FDCF, U+FDF0, U+FFFD and U+1F600 are ordinary characters.
+    TempConfig tmp;
+    std::ofstream(tmp.path)
+        << "theme: \"a&\xEF\xB7\x8F\xEF\xB7\xB0\xEF\xBF\xBD\xF0\x9F\x98\x80\"\n";
+    Config cfg(tmp.path);
+    REQUIRE(cfg.get_theme() == "a&\xEF\xB7\x8F\xEF\xB7\xB0\xEF\xBF\xBD\xF0\x9F\x98\x80");
     REQUIRE(cfg.get_warnings().empty());
 }

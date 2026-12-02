@@ -56,3 +56,30 @@ TEST_CASE("Utf8::Rotate starts at a character boundary", "[utf8]") {
     SECTION("wraps around") { REQUIRE(Rotate("abc", 4, "|") == "bc|a"); }
     SECTION("empty") { REQUIRE(Rotate("", 3, "|") == ""); }
 }
+
+TEST_CASE("Utf8::ReplaceNoncharacters writes each noncharacter as U+FFFD", "[utf8]") {
+    // yaml-cpp's emitter does the same in quoted strings (and YAML cannot
+    // hold U+FFFE/U+FFFF at all), so this is what a YAML export reads back as.
+    const std::string fffd = "\xEF\xBF\xBD";
+    SECTION("U+FFFE and U+FFFF") {
+        REQUIRE(Arxiv::Utf8::ReplaceNoncharacters("a\xEF\xBF\xBE"
+                                                  "b\xEF\xBF\xBF") == "a" + fffd + "b" + fffd);
+    }
+    SECTION("U+FDD0 to U+FDEF") {
+        REQUIRE(Arxiv::Utf8::ReplaceNoncharacters("\xEF\xB7\x90\xEF\xB7\xAF") == fffd + fffd);
+    }
+    SECTION("the last two code points of planes 1 to 16") {
+        REQUIRE(Arxiv::Utf8::ReplaceNoncharacters("\xF0\x9F\xBF\xBE\xF4\x8F\xBF\xBF") ==
+                fffd + fffd);
+    }
+    SECTION("their neighbours are kept") {
+        // U+FDCF, U+FDF0, U+FFFD, U+1F600, U+10FFFD
+        const std::string text =
+            "\xEF\xB7\x8F\xEF\xB7\xB0\xEF\xBF\xBD\xF0\x9F\x98\x80\xF4\x8F\xBF\xBD";
+        REQUIRE(Arxiv::Utf8::ReplaceNoncharacters(text) == text);
+    }
+    SECTION("ASCII and invalid bytes are kept") {
+        const std::string text = std::string("abc\x80\xFF", 5);
+        REQUIRE(Arxiv::Utf8::ReplaceNoncharacters(text) == text);
+    }
+}
