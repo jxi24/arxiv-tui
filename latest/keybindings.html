@@ -334,6 +334,14 @@ The groups match the in-app help overlay (<code class="docutils literal notransl
 <td><p><code class="docutils literal notranslate"><span class="pre">previous</span></code></p></td>
 <td><p>Move to the previous article</p></td>
 </tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">gg</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">go_to_top</span></code></p></td>
+<td><p>Jump to the top of the focused list (articles or filters)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">G</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">go_to_bottom</span></code></p></td>
+<td><p>Jump to the bottom of the focused list (articles or filters)</p></td>
+</tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">a</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">show_detail</span></code></p></td>
 <td><p>Toggle the detail (abstract) pane</p></td>
@@ -479,7 +487,7 @@ switching views). While a selection is active the article pane header shows
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">O</span></code></p></td>
 <td><p>Open every selected article in the browser</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">g</span></code> / <code class="docutils literal notranslate"><span class="pre">G</span></code> / <code class="docutils literal notranslate"><span class="pre">o</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">z</span></code> / <code class="docutils literal notranslate"><span class="pre">Z</span></code> / <code class="docutils literal notranslate"><span class="pre">o</span></code></p></td>
 <td><p>Export the selection (digest, digest archive, Obsidian)</p></td>
 </tr>
 </tbody>
@@ -554,13 +562,13 @@ switching views). While a selection is active the article pane header shows
 <td><p><code class="docutils literal notranslate"><span class="pre">export_digest</span></code></p></td>
 <td><p>Write today’s articles to <code class="docutils literal notranslate"><span class="pre">digest-YYYY-MM-DD.md</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">g</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">z</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">export_selected_digest</span></code></p></td>
 <td><p>Export the selection as a Markdown digest plus PDFs (background)</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">G</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Z</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">export_digest_archive</span></code></p></td>
-<td><p>As <code class="docutils literal notranslate"><span class="pre">g</span></code>, then pack it into a <code class="docutils literal notranslate"><span class="pre">.tar.gz</span></code> (background)</p></td>
+<td><p>As <code class="docutils literal notranslate"><span class="pre">z</span></code>, then pack it into a <code class="docutils literal notranslate"><span class="pre">.tar.gz</span></code> (background)</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">o</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">export_to_obsidian</span></code></p></td>
@@ -641,9 +649,10 @@ switching views). While a selection is active the article pane header shows
 <span class="w">    </span><span class="nt">key</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Q</span><span class="w">          </span><span class="c1"># quit with Q, so a stray q does not exit</span>
 </pre></div>
 </div>
-<p>Keys are single characters and case-sensitive. If two actions end up on the
-same key only one of them fires; the help overlay (<code class="docutils literal notranslate"><span class="pre">?</span></code>) lists any such
-conflict.</p>
+<p>Keys are single characters and case-sensitive; <code class="docutils literal notranslate"><span class="pre">go_to_top</span></code> and
+<code class="docutils literal notranslate"><span class="pre">go_to_bottom</span></code> may also be a sequence such as <code class="docutils literal notranslate"><span class="pre">gg</span></code>. If two actions end up on
+the same key only one of them fires, and a key that starts a sequence does not
+fire at all; the help overlay (<code class="docutils literal notranslate"><span class="pre">?</span></code>) lists any such conflict.</p>
 </section>
 <section id="mouse">
 <h2>Mouse<a class="headerlink" href="#mouse" title="Link to this heading">¶</a></h2>
